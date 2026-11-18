@@ -1,5 +1,6 @@
-package de.gravitex.pico_pi_test.exception;
+package de.gravitex.pico_pi_test.exception.handler;
 
+import de.gravitex.pico_pi_test.exception.AmpelException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;

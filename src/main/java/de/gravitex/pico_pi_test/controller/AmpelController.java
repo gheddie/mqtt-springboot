@@ -52,7 +52,6 @@ public class AmpelController {
         return ResponseEntity.ok(service.getPinSchaltungen());
     }
 
-    @Scheduled(cron = "*/10 * * * * *")
     @PostMapping("/switch")
     public ResponseEntity<Void> switchAmpeln() {
         service.switchAmpeln();

@@ -25,7 +25,7 @@ public class Ampel {
 
     private AmpelStatusDescriptor actualState;
 
-    public synchronized Ampel applyState(AmpelStatusDescriptor descriptor) {
+    public synchronized void applyState(AmpelStatusDescriptor descriptor) {
         if (descriptor == null) {
             throw new AmpelException("AmpelStatusDescriptor darf nicht null sein!");
         }
@@ -40,7 +40,6 @@ public class Ampel {
             }
         }
         this.actualState = descriptor;
-        return this;
     }
 
     private void off() {

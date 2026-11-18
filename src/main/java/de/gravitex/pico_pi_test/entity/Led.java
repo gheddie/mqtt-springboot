@@ -13,10 +13,6 @@ public class Led {
 
     private volatile boolean on;
 
-    public Led(int pin) {
-        this.pin = pin;
-    }
-
     public void off() {
         this.on = false;
     }
