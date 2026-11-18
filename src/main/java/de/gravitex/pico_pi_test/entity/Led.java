@@ -1,23 +1,27 @@
 package de.gravitex.pico_pi_test.entity;
 
 import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Getter
+@Setter
+@NoArgsConstructor
 public class Led {
 
-    int pin;
+    private int pin;
 
-    boolean on;
+    private volatile boolean on;
 
     public Led(int pin) {
         this.pin = pin;
     }
 
     public void off() {
-        on = false;
+        this.on = false;
     }
 
     public void on() {
-        on = true;
+        this.on = true;
     }
 }

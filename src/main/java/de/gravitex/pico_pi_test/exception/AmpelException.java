@@ -1,6 +1,10 @@
 package de.gravitex.pico_pi_test.exception;
 
-public class AmpelException extends Exception {
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
+
+@ResponseStatus(HttpStatus.BAD_REQUEST)
+public class AmpelException extends RuntimeException {
 
     public AmpelException(String message) {
         super(message);

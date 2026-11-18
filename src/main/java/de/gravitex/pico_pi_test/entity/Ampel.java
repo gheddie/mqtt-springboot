@@ -2,13 +2,17 @@ package de.gravitex.pico_pi_test.entity;
 
 import de.gravitex.pico_pi_test.exception.AmpelException;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Getter
 @Setter
+@NoArgsConstructor
 public class Ampel {
 
     private String identifier;
@@ -21,24 +25,21 @@ public class Ampel {
 
     private AmpelStatusDescriptor actualState;
 
-    public Ampel applyState(AmpelStatusDescriptor descriptor) {
+    public synchronized Ampel applyState(AmpelStatusDescriptor descriptor) {
+        if (descriptor == null) {
+            throw new AmpelException("AmpelStatusDescriptor darf nicht null sein!");
+        }
         off();
         switch (descriptor) {
-            case GO:
-                green.on();
-                break;
-            case WARN:
-                yellow.on();
-                break;
-            case STOP:
-                red.on();
-                break;
-            case PREPARE:
+            case GO -> green.on();
+            case WARN -> yellow.on();
+            case STOP -> red.on();
+            case PREPARE -> {
                 yellow.on();
                 red.on();
-                break;
+            }
         }
-        actualState = descriptor;
+        this.actualState = descriptor;
         return this;
     }
 
@@ -48,37 +49,60 @@ public class Ampel {
         red.off();
     }
 
-    public void checkPins(Ampel ampel) throws AmpelException {
-        if (!getPins().retainAll(ampel.getPins()))
-        {
-            throw new AmpelException("Doppelte PINs in Ampel {"+ampel.getIdentifier()+"}!!!");
+    public void validateInternalPins() {
+        if (identifier == null || identifier.isBlank()) {
+            throw new AmpelException("Ampel-Identifier darf nicht leer sein!");
+        }
+        if (green == null || yellow == null || red == null) {
+            throw new AmpelException("Alle drei LEDs (green, yellow, red) müssen definiert sein!");
+        }
+        List<Integer> pins = getPins();
+        Set<Integer> uniquePins = new HashSet<>(pins);
+        if (uniquePins.size() != pins.size()) {
+            throw new AmpelException("Doppelte PINs innerhalb von Ampel {" + identifier + "}!");
         }
     }
 
-    private List<Integer> getPins() {
-        List<Integer> pins = new ArrayList<>();
-        pins.add(green.getPin());
-        pins.add(yellow.getPin());
-        pins.add(red.getPin());
-        return pins;
+    public void checkPinConflictsWith(Ampel other) {
+        if (!Collections.disjoint(this.getPins(), other.getPins())) {
+            throw new AmpelException(
+                    "PIN-Konflikt zwischen Ampel {" + this.identifier + "} und Ampel {" + other.getIdentifier() + "}!"
+            );
+        }
     }
 
-    public void switchStatus() {
+    public List<Integer> getPins() {
+        return List.of(green.getPin(), yellow.getPin(), red.getPin());
+    }
+
+    public synchronized List<PinSchaltung> getPinSchaltungen() {
+        return List.of(
+                new PinSchaltung(green.getPin(), green.isOn() ? PinStatus.HIGH : PinStatus.LOW),
+                new PinSchaltung(yellow.getPin(), yellow.isOn() ? PinStatus.HIGH : PinStatus.LOW),
+                new PinSchaltung(red.getPin(), red.isOn() ? PinStatus.HIGH : PinStatus.LOW)
+        );
+    }
+
+    public synchronized void switchStatus() {
+        if (actualState == null) {
+            applyState(AmpelStatusDescriptor.STOP);
+            return;
+        }
         applyState(getFollowUpState());
     }
 
     private AmpelStatusDescriptor getFollowUpState() {
-        switch(actualState) {
-            case GO:
-                return AmpelStatusDescriptor.WARN;
-            case WARN:
-                return AmpelStatusDescriptor.STOP;
-            case STOP:
-                return AmpelStatusDescriptor.PREPARE;
-            case PREPARE:
-                return AmpelStatusDescriptor.GO;
-            default:
-                return null;
-        }
+        return switch (actualState) {
+            case GO -> AmpelStatusDescriptor.WARN;
+            case WARN -> AmpelStatusDescriptor.STOP;
+            case STOP -> AmpelStatusDescriptor.PREPARE;
+            case PREPARE -> AmpelStatusDescriptor.GO;
+        };
+    }
+
+    public synchronized String toStatusString() {
+        return "R" + (red.isOn() ? 1 : 0)
+                + "Y" + (yellow.isOn() ? 1 : 0)
+                + "G" + (green.isOn() ? 1 : 0);
     }
 }

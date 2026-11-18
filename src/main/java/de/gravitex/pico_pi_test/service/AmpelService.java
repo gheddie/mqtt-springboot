@@ -1,68 +1,75 @@
 package de.gravitex.pico_pi_test.service;
 
 import de.gravitex.pico_pi_test.entity.Ampel;
-import de.gravitex.pico_pi_test.entity.Led;
+import de.gravitex.pico_pi_test.entity.AmpelStatusDescriptor;
 import de.gravitex.pico_pi_test.entity.PinSchaltung;
-import de.gravitex.pico_pi_test.entity.PinStatus;
 import de.gravitex.pico_pi_test.exception.AmpelException;
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+@Slf4j
 @Service
 public class AmpelService {
 
     private final Map<String, Ampel> ampeln = new ConcurrentHashMap<>();
 
-    public void register(Ampel ampel) throws AmpelException {
-        if (ampeln.get(ampel.getIdentifier()) != null) {
-            throw new AmpelException("Ampel {"+ampel.getIdentifier()+"} bereits registriert!");
+    public synchronized Ampel register(Ampel ampel) {
+        if (ampel == null) {
+            throw new AmpelException("Ampel-Objekt darf nicht null sein!");
         }
-        checkPins(ampel);
-        System.out.println("registered in service --> " + ampel.getIdentifier());
-        ampeln.put(ampel.getIdentifier(), ampel);
-    }
+        ampel.validateInternalPins();
 
-    private void checkPins(Ampel ampel) throws AmpelException {
-        for (Ampel existingAmpel : ampeln.values()) {
-            existingAmpel.checkPins(ampel);
+        if (ampeln.containsKey(ampel.getIdentifier())) {
+            throw new AmpelException("Ampel {" + ampel.getIdentifier() + "} ist bereits registriert!");
         }
+
+        for (Ampel existingAmpel : ampeln.values()) {
+            existingAmpel.checkPinConflictsWith(ampel);
+        }
+
+        ampel.applyState(AmpelStatusDescriptor.GO);
+        ampeln.put(ampel.getIdentifier(), ampel);
+        log.info("Ampel '{}' erfolgreich registriert (Pins: {}).", ampel.getIdentifier(), ampel.getPins());
+        return ampel;
     }
 
     public List<Ampel> getAmpeln() {
         return new ArrayList<>(ampeln.values());
     }
 
-    public List<PinSchaltung> getPinSchaltungen() throws AmpelException {
-
-        Map<Integer, PinStatus> belegungen = new HashMap<>();
-        List<PinSchaltung> result = new ArrayList<>();
-        for (Ampel ampel : ampeln.values()) {
-            putBelegung(ampel.getGreen(), belegungen);
-            putBelegung(ampel.getYellow(), belegungen);
-            putBelegung(ampel.getRed(), belegungen);
+    public Ampel getAmpelById(String identifier) {
+        Ampel ampel = ampeln.get(identifier);
+        if (ampel == null) {
+            throw new AmpelException("Ampel {" + identifier + "} wurde nicht gefunden!");
         }
-        for (Integer pin : belegungen.keySet()) {
-            result.add(new PinSchaltung(pin, belegungen.get(pin)));
-        }
-        return result;
+        return ampel;
     }
 
-    private void putBelegung(Led led, Map<Integer, PinStatus> belegungen) throws AmpelException {
-
-        if (belegungen.get(Integer.valueOf(led.getPin())) != null) {
-            throw new AmpelException("PIN {"+led.getPin()+"} ist doppelt belegt!!!");
-        }
-        belegungen.put(Integer.valueOf(led.getPin()), led.isOn() ? PinStatus.HIGH : PinStatus.LOW);
+    public List<PinSchaltung> getPinSchaltungen() {
+        return ampeln.values().stream()
+                .flatMap(ampel -> ampel.getPinSchaltungen().stream())
+                .sorted(Comparator.comparingInt(PinSchaltung::getPin))
+                .toList();
     }
 
+    @Scheduled(cron = "*/10 * * * * *")
     public void switchAmpeln() {
+        if (ampeln.isEmpty()) {
+            return;
+        }
+        log.info("Schalte {} registrierte Ampel(n) weiter...", ampeln.size());
         for (Ampel ampel : ampeln.values()) {
             ampel.switchStatus();
+            log.info("Status Ampel {} : {}", ampel.getIdentifier(), ampel.toStatusString());
         }
     }
 }
