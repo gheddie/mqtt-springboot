@@ -71,4 +71,12 @@ public class AmpelService {
             log.info("Status Ampel {} : {}", ampel.getIdentifier(), ampel.toStatusString());
         }
     }
+
+    public synchronized void deleteAmpel(String identifier) {
+        Ampel removed = ampeln.remove(identifier);
+        if (removed == null) {
+            throw new AmpelNotFoundException("Ampel {" + identifier + "} wurde nicht gefunden!");
+        }
+        log.info("Ampel '{}' wurde gelöscht (Pins {} sind wieder frei).", identifier, removed.getPins());
+    }
 }
