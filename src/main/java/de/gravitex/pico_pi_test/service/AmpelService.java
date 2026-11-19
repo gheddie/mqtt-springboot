@@ -5,8 +5,11 @@ import de.gravitex.pico_pi_test.entity.AmpelStatusDescriptor;
 import de.gravitex.pico_pi_test.entity.PinSchaltung;
 import de.gravitex.pico_pi_test.exception.AmpelException;
 import de.gravitex.pico_pi_test.exception.AmpelNotFoundException;
+import jakarta.annotation.PostConstruct;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.support.CronTrigger;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -14,12 +17,54 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
 
 @Slf4j
 @Service
 public class AmpelService {
 
     private final Map<String, Ampel> ampeln = new ConcurrentHashMap<>();
+    private final TaskScheduler taskScheduler;
+
+    private ScheduledFuture<?> scheduledTask;
+
+    @Getter
+    private String currentCron = "*/10 * * * * *";
+
+    public AmpelService(TaskScheduler taskScheduler) {
+        this.taskScheduler = taskScheduler;
+    }
+
+    @PostConstruct
+    public void initScheduler() {
+        updateCron(currentCron);
+    }
+
+    public synchronized void updateCron(String newCron) {
+        if (newCron == null || newCron.isBlank()) {
+            throw new AmpelException("Cron-Ausdruck darf nicht leer sein!");
+        }
+        try {
+            CronTrigger trigger = new CronTrigger(newCron.trim());
+            if (scheduledTask != null) {
+                scheduledTask.cancel(false);
+            }
+            scheduledTask = taskScheduler.schedule(this::switchAmpeln, trigger);
+            this.currentCron = newCron.trim();
+            log.info("Neuer Cron-Takt gesetzt: '{}'", this.currentCron);
+        } catch (IllegalArgumentException e) {
+            throw new AmpelException("Ungültiger Cron-Ausdruck: " + newCron);
+        }
+    }
+
+    public synchronized void stopScheduler() {
+        if (scheduledTask != null) {
+            scheduledTask.cancel(false);
+            scheduledTask = null;
+            this.currentCron = "PAUSIERT";
+            log.info("Automatischer Ampel-Takt wurde pausiert.");
+        }
+    }
 
     public synchronized Ampel register(Ampel ampel) {
         if (ampel == null) {
@@ -60,7 +105,6 @@ public class AmpelService {
                 .toList();
     }
 
-    @Scheduled(cron = "*/10 * * * * *")
     public synchronized void switchAmpeln() {
         if (ampeln.isEmpty()) {
             return;
@@ -80,7 +124,7 @@ public class AmpelService {
         log.info("Ampel '{}' wurde gelöscht (Pins {} sind wieder frei).", identifier, removed.getPins());
     }
 
-    public void switchAmpel(String identifier) {
+    public synchronized void switchAmpel(String identifier) {
         Ampel ampel = getAmpelById(identifier);
         ampel.switchStatus();
         log.info("Ampel '{}' einzeln weitergeschaltet auf: {}", identifier, ampel.toStatusString());

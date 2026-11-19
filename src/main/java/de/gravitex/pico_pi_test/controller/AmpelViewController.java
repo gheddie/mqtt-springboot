@@ -31,32 +31,54 @@ public class AmpelViewController {
 
         if (cards.isEmpty()) cards = "<p>Keine Ampeln registriert.</p>";
 
+        int currentSec = extractSeconds(service.getCurrentCron());
+
         return "<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Ampeln</title><style>"
                 + "body{font-family:sans-serif;background:#121212;color:#fff;text-align:center;padding:2rem}"
+                + ".controls{display:flex;gap:1rem;justify-content:center;align-items:center;flex-wrap:wrap;margin:1rem 0}"
+                + ".slider-box{background:#1e1e1e;padding:.5rem 1rem;border-radius:8px;display:inline-flex;align-items:center;gap:.8rem;border:1px solid #333}"
+                + "input[type=range]{cursor:pointer;accent-color:#2563eb}"
                 + ".grid{display:flex;gap:1.5rem;justify-content:center;flex-wrap:wrap;margin-top:2rem}"
                 + ".card{background:#1e1e1e;padding:1rem;border-radius:12px;cursor:context-menu}"
                 + ".box{background:#000;padding:.8rem;border-radius:16px;display:flex;flex-direction:column;gap:.6rem;margin-top:.5rem}"
                 + ".l{width:45px;height:45px;border-radius:50%;background:#333;line-height:45px;font-size:.7rem;color:#777}"
                 + ".r.on{background:#ef4444;color:#fff}.y.on{background:#eab308;color:#000}.g.on{background:#22c55e;color:#000}"
-                + ".btn{background:#2563eb;color:#fff;border:none;padding:.5rem 1rem;border-radius:6px;text-decoration:none;cursor:pointer}"
+                + ".btn{background:#2563eb;color:#fff;border:none;padding:.55rem 1rem;border-radius:6px;text-decoration:none;cursor:pointer;font-size:.9rem}"
                 + "#menu{display:none;position:fixed;background:#27272a;border:1px solid #444;padding:.4rem;border-radius:6px;text-align:left}"
                 + "#menu button{display:block;width:100%;background:none;border:none;padding:.4rem .8rem;cursor:pointer;text-align:left}"
                 + "#menu button:hover{background:#3f3f46}"
                 + "</style></head><body>"
                 + "<h1>Ampel-Übersicht</h1>"
-                + "<a href='/dashboard/create' class='btn'>+ Neu</a> "
-                + "<form action='/dashboard/switch' method='post' style='display:inline'><button class='btn'>Alle umschalten</button></form>"
+                + "<div class='controls'>"
+                + "<a href='/dashboard/create' class='btn'>+ Neu</a>"
+                + "<form action='/dashboard/switch' method='post' style='margin:0'><button class='btn'>Alle umschalten</button></form>"
+                + "<form action='/dashboard/cron' method='post' class='slider-box' style='margin:0'>"
+                + "<label for='secRange'>Takt:</label>"
+                + "<input type='range' id='secRange' name='seconds' min='2' max='60' value='" + currentSec + "' "
+                + "oninput=\"dragging=true;document.getElementById('secVal').textContent=this.value+'s'\" "
+                + "onchange='this.form.submit()'>"
+                + "<b id='secVal' style='min-width:2.2rem'>" + currentSec + "s</b>"
+                + "</form>"
+                + "</div>"
                 + "<div class='grid'>" + cards + "</div>"
                 + "<div id='menu'>"
                 + "<form id='swForm' method='post'><button style='color:#fff'>Umschalten</button></form>"
                 + "<form id='delForm' method='post'><button style='color:#f87171'>Löschen</button></form>"
                 + "</div>"
                 + "<script>"
-                + "let open=false;const m=document.getElementById('menu'),sf=document.getElementById('swForm'),df=document.getElementById('delForm');"
+                + "let open=false,dragging=false;const m=document.getElementById('menu'),sf=document.getElementById('swForm'),df=document.getElementById('delForm');"
                 + "function ctx(e,id){e.preventDefault();open=true;const enc=encodeURIComponent(id);sf.action='/dashboard/switch/'+enc;df.action='/dashboard/delete/'+enc;m.style.left=e.clientX+'px';m.style.top=e.clientY+'px';m.style.display='block';}"
                 + "document.onclick=()=>{m.style.display='none';open=false};"
-                + "setInterval(()=>{if(!open)location.reload()},2000);"
+                + "setInterval(()=>{if(!open&&!dragging)location.reload()},2000);"
                 + "</script></body></html>";
+    }
+
+    @PostMapping("/dashboard/cron")
+    public RedirectView updateCron(@RequestParam int seconds) {
+        int clamped = Math.max(2, Math.min(60, seconds));
+        String cron = (clamped == 60) ? "0 * * * * *" : "*/" + clamped + " * * * * *";
+        service.updateCron(cron);
+        return new RedirectView("/dashboard");
     }
 
     @GetMapping(value = "/dashboard/create", produces = MediaType.TEXT_HTML_VALUE)
@@ -110,6 +132,18 @@ public class AmpelViewController {
     public RedirectView delete(@PathVariable String id) {
         service.deleteAmpel(id);
         return new RedirectView("/dashboard");
+    }
+
+    private int extractSeconds(String cron) {
+        if (cron == null) return 10;
+        if (cron.startsWith("0 ")) return 60;
+        if (cron.startsWith("*/")) {
+            try {
+                return Integer.parseInt(cron.substring(2).split(" ")[0]);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return 10;
     }
 
     private String renderCard(Ampel a) {
