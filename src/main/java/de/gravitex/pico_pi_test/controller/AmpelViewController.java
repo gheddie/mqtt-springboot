@@ -39,16 +39,21 @@ public class AmpelViewController {
                 + ".l{width:45px;height:45px;border-radius:50%;background:#333;line-height:45px;font-size:.7rem;color:#777}"
                 + ".r.on{background:#ef4444;color:#fff}.y.on{background:#eab308;color:#000}.g.on{background:#22c55e;color:#000}"
                 + ".btn{background:#2563eb;color:#fff;border:none;padding:.5rem 1rem;border-radius:6px;text-decoration:none;cursor:pointer}"
-                + "#menu{display:none;position:fixed;background:#27272a;border:1px solid #444;padding:.4rem;border-radius:6px}"
+                + "#menu{display:none;position:fixed;background:#27272a;border:1px solid #444;padding:.4rem;border-radius:6px;text-align:left}"
+                + "#menu button{display:block;width:100%;background:none;border:none;padding:.4rem .8rem;cursor:pointer;text-align:left}"
+                + "#menu button:hover{background:#3f3f46}"
                 + "</style></head><body>"
                 + "<h1>Ampel-Übersicht</h1>"
                 + "<a href='/dashboard/create' class='btn'>+ Neu</a> "
-                + "<form action='/dashboard/switch' method='post' style='display:inline'><button class='btn'>Umschalten</button></form>"
+                + "<form action='/dashboard/switch' method='post' style='display:inline'><button class='btn'>Alle umschalten</button></form>"
                 + "<div class='grid'>" + cards + "</div>"
-                + "<div id='menu'><form id='delForm' method='post'><button style='color:#f87171;background:none;border:none;cursor:pointer'>Löschen</button></form></div>"
+                + "<div id='menu'>"
+                + "<form id='swForm' method='post'><button style='color:#fff'>Umschalten</button></form>"
+                + "<form id='delForm' method='post'><button style='color:#f87171'>Löschen</button></form>"
+                + "</div>"
                 + "<script>"
-                + "let open=false;const m=document.getElementById('menu'),f=document.getElementById('delForm');"
-                + "function ctx(e,id){e.preventDefault();open=true;f.action='/dashboard/delete/'+encodeURIComponent(id);m.style.left=e.clientX+'px';m.style.top=e.clientY+'px';m.style.display='block';}"
+                + "let open=false;const m=document.getElementById('menu'),sf=document.getElementById('swForm'),df=document.getElementById('delForm');"
+                + "function ctx(e,id){e.preventDefault();open=true;const enc=encodeURIComponent(id);sf.action='/dashboard/switch/'+enc;df.action='/dashboard/delete/'+enc;m.style.left=e.clientX+'px';m.style.top=e.clientY+'px';m.style.display='block';}"
                 + "document.onclick=()=>{m.style.display='none';open=false};"
                 + "setInterval(()=>{if(!open)location.reload()},2000);"
                 + "</script></body></html>";
@@ -92,6 +97,12 @@ public class AmpelViewController {
     @PostMapping("/dashboard/switch")
     public RedirectView switchAll() {
         service.switchAmpeln();
+        return new RedirectView("/dashboard");
+    }
+
+    @PostMapping("/dashboard/switch/{id}")
+    public RedirectView switchSingle(@PathVariable String id) {
+        service.switchAmpel(id);
         return new RedirectView("/dashboard");
     }
 

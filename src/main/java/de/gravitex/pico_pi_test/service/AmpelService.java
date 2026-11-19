@@ -79,4 +79,10 @@ public class AmpelService {
         }
         log.info("Ampel '{}' wurde gelöscht (Pins {} sind wieder frei).", identifier, removed.getPins());
     }
+
+    public void switchAmpel(String identifier) {
+        Ampel ampel = getAmpelById(identifier);
+        ampel.switchStatus();
+        log.info("Ampel '{}' einzeln weitergeschaltet auf: {}", identifier, ampel.toStatusString());
+    }
 }
