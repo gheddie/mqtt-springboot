@@ -1,5 +1,6 @@
 package de.gravitex.pico_pi_test.entity;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -9,8 +10,9 @@ import lombok.Setter;
 @NoArgsConstructor
 public class Led {
 
-    private int pin;
+    private Integer pin;
 
+    @Setter(AccessLevel.NONE)
     private volatile boolean on;
 
     public void off() {

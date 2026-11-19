@@ -1,6 +1,7 @@
 package de.gravitex.pico_pi_test.entity;
 
 import de.gravitex.pico_pi_test.exception.AmpelException;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -23,6 +24,7 @@ public class Ampel {
 
     private Led red;
 
+    @Setter(AccessLevel.NONE)
     private AmpelStatusDescriptor actualState;
 
     public synchronized void applyState(AmpelStatusDescriptor descriptor) {
@@ -55,6 +57,13 @@ public class Ampel {
         if (green == null || yellow == null || red == null) {
             throw new AmpelException("Alle drei LEDs (green, yellow, red) müssen definiert sein!");
         }
+        if (green.getPin() == null || yellow.getPin() == null || red.getPin() == null) {
+            throw new AmpelException("Alle drei LEDs von Ampel {" + identifier + "} müssen einen gültigen PIN besitzen!");
+        }
+        if (green.getPin() < 0 || yellow.getPin() < 0 || red.getPin() < 0) {
+            throw new AmpelException("PIN-Nummern von Ampel {" + identifier + "} dürfen nicht negativ sein!");
+        }
+
         List<Integer> pins = getPins();
         Set<Integer> uniquePins = new HashSet<>(pins);
         if (uniquePins.size() != pins.size()) {

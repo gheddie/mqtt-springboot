@@ -4,9 +4,8 @@ import de.gravitex.pico_pi_test.entity.Ampel;
 import de.gravitex.pico_pi_test.entity.AmpelStatusDescriptor;
 import de.gravitex.pico_pi_test.entity.PinSchaltung;
 import de.gravitex.pico_pi_test.exception.AmpelException;
+import de.gravitex.pico_pi_test.exception.AmpelNotFoundException;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -49,7 +48,7 @@ public class AmpelService {
     public Ampel getAmpelById(String identifier) {
         Ampel ampel = ampeln.get(identifier);
         if (ampel == null) {
-            throw new AmpelException("Ampel {" + identifier + "} wurde nicht gefunden!");
+            throw new AmpelNotFoundException("Ampel {" + identifier + "} wurde nicht gefunden!");
         }
         return ampel;
     }
@@ -57,12 +56,12 @@ public class AmpelService {
     public List<PinSchaltung> getPinSchaltungen() {
         return ampeln.values().stream()
                 .flatMap(ampel -> ampel.getPinSchaltungen().stream())
-                .sorted(Comparator.comparingInt(PinSchaltung::getPin))
+                .sorted(Comparator.comparingInt(PinSchaltung::pin))
                 .toList();
     }
 
     @Scheduled(cron = "*/10 * * * * *")
-    public void switchAmpeln() {
+    public synchronized void switchAmpeln() {
         if (ampeln.isEmpty()) {
             return;
         }
