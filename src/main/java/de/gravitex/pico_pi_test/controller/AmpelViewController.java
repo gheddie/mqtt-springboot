@@ -4,6 +4,7 @@ import de.gravitex.pico_pi_test.entity.Ampel;
 import de.gravitex.pico_pi_test.entity.Led;
 import de.gravitex.pico_pi_test.exception.AmpelException;
 import de.gravitex.pico_pi_test.service.AmpelService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.view.RedirectView;
@@ -18,6 +19,12 @@ public class AmpelViewController {
 
     private final AmpelService service;
 
+    @Value("${ampel.min_frequency:2}")
+    private int minFrequency;
+
+    @Value("${ampel.max_frequency:60}")
+    private int maxFrequency;
+
     public AmpelViewController(AmpelService service) {
         this.service = service;
     }
@@ -31,7 +38,7 @@ public class AmpelViewController {
 
         if (cards.isEmpty()) cards = "<p>Keine Ampeln registriert.</p>";
 
-        int currentSec = extractSeconds(service.getCurrentCron());
+        int currentSec = Math.max(minFrequency, Math.min(maxFrequency, extractSeconds(service.getCurrentCron())));
 
         return "<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Ampeln</title><style>"
                 + "body{font-family:sans-serif;background:#121212;color:#fff;text-align:center;padding:2rem}"
@@ -53,8 +60,8 @@ public class AmpelViewController {
                 + "<a href='/dashboard/create' class='btn'>+ Neu</a>"
                 + "<form action='/dashboard/switch' method='post' style='margin:0'><button class='btn'>Alle umschalten</button></form>"
                 + "<form action='/dashboard/cron' method='post' class='slider-box' style='margin:0'>"
-                + "<label for='secRange'>Takt:</label>"
-                + "<input type='range' id='secRange' name='seconds' min='2' max='60' value='" + currentSec + "' "
+                + "<label for='secRange'>Takt (" + minFrequency + "–" + maxFrequency + "s):</label>"
+                + "<input type='range' id='secRange' name='seconds' min='" + minFrequency + "' max='" + maxFrequency + "' value='" + currentSec + "' "
                 + "oninput=\"dragging=true;document.getElementById('secVal').textContent=this.value+'s'\" "
                 + "onchange='this.form.submit()'>"
                 + "<b id='secVal' style='min-width:2.2rem'>" + currentSec + "s</b>"
@@ -75,7 +82,7 @@ public class AmpelViewController {
 
     @PostMapping("/dashboard/cron")
     public RedirectView updateCron(@RequestParam int seconds) {
-        int clamped = Math.max(2, Math.min(60, seconds));
+        int clamped = Math.max(minFrequency, Math.min(maxFrequency, seconds));
         String cron = (clamped == 60) ? "0 * * * * *" : "*/" + clamped + " * * * * *";
         service.updateCron(cron);
         return new RedirectView("/dashboard");
