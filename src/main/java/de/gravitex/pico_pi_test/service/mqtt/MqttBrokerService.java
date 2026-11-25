@@ -32,6 +32,9 @@ import java.util.stream.Collectors;
 @Service
 public class MqttBrokerService {
 
+    // Auch an Clients senden, die später dazugekommen sind?
+    public static final boolean SEND_TO_RETAINED = true;
+
     @Value("${mqtt.broker.host}")
     private String host;
 
@@ -88,7 +91,7 @@ public class MqttBrokerService {
     public void sendToBroker(String topic, String nachricht) {
         var mqttMessage = MqttMessageBuilders.publish()
                 .topicName(topic)
-                .retained(false)
+                .retained(SEND_TO_RETAINED)
                 .qos(MqttQoS.AT_LEAST_ONCE)
                 .payload(Unpooled.copiedBuffer(nachricht, StandardCharsets.UTF_8))
                 .build();

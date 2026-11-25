@@ -1,13 +1,17 @@
 package de.gravitex.pico_pi_test.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import de.gravitex.pico_pi_test.entity.Ampel;
 import de.gravitex.pico_pi_test.entity.AmpelStatusDescriptor;
 import de.gravitex.pico_pi_test.entity.PinSchaltung;
 import de.gravitex.pico_pi_test.exception.AmpelException;
 import de.gravitex.pico_pi_test.exception.AmpelNotFoundException;
+import de.gravitex.pico_pi_test.service.mqtt.MqttBrokerService;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.support.CronTrigger;
 import org.springframework.stereotype.Service;
@@ -23,13 +27,21 @@ import java.util.concurrent.ScheduledFuture;
 @Service
 public class AmpelService {
 
+    public static final String TOPIC_AMPEL_SWITCH = "ampel/switch";
+
     private final Map<String, Ampel> ampeln = new ConcurrentHashMap<>();
     private final TaskScheduler taskScheduler;
 
     private ScheduledFuture<?> scheduledTask;
 
+    @Autowired
+    MqttBrokerService brokerService;
+
     @Getter
     private String currentCron = "*/10 * * * * *";
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     public AmpelService(TaskScheduler taskScheduler) {
         this.taskScheduler = taskScheduler;
@@ -112,6 +124,7 @@ public class AmpelService {
         log.info("Schalte {} registrierte Ampel(n) weiter...", ampeln.size());
         for (Ampel ampel : ampeln.values()) {
             ampel.switchStatus();
+            publishAmpelState(ampel);
             log.info("Status Ampel {} : {}", ampel.getIdentifier(), ampel.toStatusString());
         }
     }
@@ -127,6 +140,22 @@ public class AmpelService {
     public synchronized void switchAmpel(String identifier) {
         Ampel ampel = getAmpelById(identifier);
         ampel.switchStatus();
+        publishAmpelState(ampel);
         log.info("Ampel '{}' einzeln weitergeschaltet auf: {}", identifier, ampel.toStatusString());
+    }
+
+    private void publishAmpelState(Ampel ampel) {
+        try {
+            // Hinweis: Falls dein Status-Getter anders heißt (z.B. getStatus().name()), hier anpassen
+            AmpelMqttPayload payload = new AmpelMqttPayload(
+                    ampel.getIdentifier(),
+                    ampel.toStatusString(),
+                    ampel.getPinSchaltungen()
+            );
+            String json = objectMapper.writeValueAsString(payload);
+            brokerService.sendToBroker(TOPIC_AMPEL_SWITCH, json);
+        } catch (JsonProcessingException e) {
+            log.error("Fehler beim Serialisieren der Ampel '{}' als JSON", ampel.getIdentifier(), e);
+        }
     }
 }
