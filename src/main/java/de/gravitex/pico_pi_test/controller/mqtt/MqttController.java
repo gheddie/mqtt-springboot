@@ -2,6 +2,7 @@ package de.gravitex.pico_pi_test.controller.mqtt;
 
 import de.gravitex.pico_pi_test.entity.mqtt.BrokerMessage;
 import de.gravitex.pico_pi_test.entity.mqtt.BrokerStatus;
+import de.gravitex.pico_pi_test.entity.mqtt.MqttClient;
 import de.gravitex.pico_pi_test.service.mqtt.MqttBrokerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -11,10 +12,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/mqtt")
 @RequiredArgsConstructor
-public class MqttTestController {
+public class MqttController {
 
     private final MqttBrokerService brokerService;
 
@@ -27,5 +30,10 @@ public class MqttTestController {
     @GetMapping("/status")
     public ResponseEntity<BrokerStatus> getBrokerStatus() {
         return ResponseEntity.ok(brokerService.getStatus());
+    }
+
+    @GetMapping("/mqttclients")
+    public ResponseEntity<List<MqttClient>> getConnectedClients() {
+        return ResponseEntity.ok(brokerService.getClients());
     }
 }

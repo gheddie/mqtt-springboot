@@ -142,7 +142,7 @@ public class AmpelViewController {
 
     @PostMapping("/dashboard/defect/{id}")
     public RedirectView markDefect(@PathVariable String id) {
-        // service.ampelDefect(id);
+        service.ampelDeaktivieren(id);
         return new RedirectView("/dashboard");
     }
 

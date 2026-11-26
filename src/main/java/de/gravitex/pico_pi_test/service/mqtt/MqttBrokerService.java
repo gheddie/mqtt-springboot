@@ -1,6 +1,7 @@
 package de.gravitex.pico_pi_test.service.mqtt;
 
 import de.gravitex.pico_pi_test.entity.mqtt.BrokerStatus;
+import de.gravitex.pico_pi_test.entity.mqtt.MqttClient;
 import de.gravitex.pico_pi_test.service.AmpelService;
 import io.moquette.BrokerConstants;
 import io.moquette.broker.ClientDescriptor;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
@@ -94,16 +96,17 @@ public class MqttBrokerService {
     }
 
     // Sendet einen Befehl vom Backend an alle abonnierten Arduinos
-    public void sendToBroker(String topic, String nachricht) {
+    public void sendToBroker(String topic, String message) {
+
         var mqttMessage = MqttMessageBuilders.publish()
                 .topicName(topic)
                 .retained(SEND_TO_RETAINED)
                 .qos(MqttQoS.AT_LEAST_ONCE)
-                .payload(Unpooled.copiedBuffer(nachricht, StandardCharsets.UTF_8))
+                .payload(Unpooled.copiedBuffer(message, StandardCharsets.UTF_8))
                 .build();
 
         mqttServer.internalPublish(mqttMessage, "SpringBootBackend");
-        log.info("<<< Befehl gesendet | Topic: " + topic + " | Inhalt: " + nachricht);
+        log.info("<<< Befehl gesendet | Topic: " + topic + " | Inhalt: " + message);
     }
 
     @PreDestroy
@@ -133,5 +136,24 @@ public class MqttBrokerService {
                 clientIds.size(),
                 clientIds
         );
+    }
+
+    public List<MqttClient> getClients() {
+        if (mqttServer == null) {
+            return Collections.emptyList();
+        }
+
+        var clients = mqttServer.listConnectedClients();
+        if (clients == null || clients.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        return clients.stream()
+                .map(client -> new MqttClient(
+                        client.getClientID(),
+                        client.getAddress(),
+                        client.getPort()
+                ))
+                .collect(Collectors.toList());
     }
 }

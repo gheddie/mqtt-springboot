@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronTrigger;
 import org.springframework.stereotype.Service;
 
@@ -118,6 +119,7 @@ public class AmpelService {
 
     public List<PinSchaltung> getPinSchaltungen() {
         return ampeln.values().stream()
+                .filter(Ampel::isOk)
                 .flatMap(ampel -> ampel.getPinSchaltungen().stream())
                 .sorted(Comparator.comparingInt(PinSchaltung::pin))
                 .toList();
@@ -148,6 +150,24 @@ public class AmpelService {
         ampel.switchStatus();
         publishAmpelState(ampel);
         log.info("Ampel '{}' einzeln weitergeschaltet auf: {}", identifier, ampel.toStatusString());
+    }
+
+    @Scheduled(cron = "*/10 * * * * *")
+    private synchronized void publishPins() {
+
+        log.info("publishing pins...");
+
+        List<PinSchaltung> schaltungen = getPinSchaltungen();
+        if (schaltungen.isEmpty()) {
+            return;
+        }
+        try {
+            String json = objectMapper.writeValueAsString(schaltungen);
+            brokerService.sendToBroker("ampeln/pins", json);
+            log.debug("Pins gepublished ({} Einträge) auf '{}'", schaltungen.size(), "ampeln/pins");
+        } catch (JsonProcessingException e) {
+            log.error("Fehler beim Serialisieren der PinSchaltungen als JSON", e);
+        }
     }
 
     private void publishAmpelState(Ampel ampel) {
@@ -196,6 +216,13 @@ public class AmpelService {
 
         if (topic.equals("ampel/ok")) {
             ampel.setOk(true);
+        }
+    }
+
+    public void ampelDeaktivieren(String ampelIdentifier) {
+        Ampel ampel = ampeln.get(ampelIdentifier);
+        if (ampel != null) {
+            ampel.setOk(false);
         }
     }
 }
