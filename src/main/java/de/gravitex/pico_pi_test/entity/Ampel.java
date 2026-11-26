@@ -24,6 +24,8 @@ public class Ampel {
 
     private Led red;
 
+    private boolean ok = true;
+
     @Setter(AccessLevel.NONE)
     private AmpelStatusDescriptor actualState;
 

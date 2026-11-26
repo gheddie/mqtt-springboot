@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import de.gravitex.pico_pi_test.entity.Ampel;
 import de.gravitex.pico_pi_test.entity.AmpelStatusDescriptor;
 import de.gravitex.pico_pi_test.entity.PinSchaltung;
+import de.gravitex.pico_pi_test.entity.Topic;
 import de.gravitex.pico_pi_test.exception.AmpelException;
 import de.gravitex.pico_pi_test.exception.AmpelNotFoundException;
 import de.gravitex.pico_pi_test.service.mqtt.MqttBrokerService;
@@ -12,6 +13,7 @@ import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.support.CronTrigger;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,7 @@ public class AmpelService {
     public static final String TOPIC_AMPEL_SWITCH = "ampel/switch";
 
     private final Map<String, Ampel> ampeln = new ConcurrentHashMap<>();
+
     private final TaskScheduler taskScheduler;
 
     private ScheduledFuture<?> scheduledTask;
@@ -42,6 +45,9 @@ public class AmpelService {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Value("${mqtt.topics}")
+    private List<String> topics;
 
     public AmpelService(TaskScheduler taskScheduler) {
         this.taskScheduler = taskScheduler;
@@ -145,6 +151,10 @@ public class AmpelService {
     }
 
     private void publishAmpelState(Ampel ampel) {
+        if (!ampel.isOk()) {
+            log.warn("Status der defekten Ampel {"+ampel.getIdentifier()+"} wird nicht gepublished!!!");
+            return;
+        }
         try {
             // Hinweis: Falls dein Status-Getter anders heißt (z.B. getStatus().name()), hier anpassen
             AmpelMqttPayload payload = new AmpelMqttPayload(
@@ -157,5 +167,17 @@ public class AmpelService {
         } catch (JsonProcessingException e) {
             log.error("Fehler beim Serialisieren der Ampel '{}' als JSON", ampel.getIdentifier(), e);
         }
+    }
+
+    public List<Topic> getTopics() {
+        List<Topic> result = new ArrayList<>();
+        for (String topic : topics) {
+            result.add(new Topic(topic));
+        }
+        return result;
+    }
+
+    public Ampel updateAmpel(Ampel ampel) {
+        return ampeln.put(ampel.getIdentifier(), ampel);
     }
 }

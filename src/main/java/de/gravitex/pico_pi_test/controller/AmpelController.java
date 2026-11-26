@@ -3,14 +3,18 @@ package de.gravitex.pico_pi_test.controller;
 import de.gravitex.pico_pi_test.entity.Ampel;
 import de.gravitex.pico_pi_test.entity.AmpelStatusDescriptor;
 import de.gravitex.pico_pi_test.entity.PinSchaltung;
+import de.gravitex.pico_pi_test.entity.Topic;
+import de.gravitex.pico_pi_test.exception.AmpelException;
 import de.gravitex.pico_pi_test.service.AmpelService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -51,9 +55,23 @@ public class AmpelController {
         return ResponseEntity.ok(service.getPinSchaltungen());
     }
 
+    @GetMapping("/topics")
+    public ResponseEntity<List<Topic>> getTopics() {
+        return ResponseEntity.ok(service.getTopics());
+    }
+
     @PostMapping("/switch")
     public ResponseEntity<Void> switchAmpeln() {
         service.switchAmpeln();
         return ResponseEntity.ok().build();
+    }
+
+    @PatchMapping("/ampeln/{ampelIdentifier}")
+    public ResponseEntity<Ampel> setAmpelDefect(@RequestBody Ampel ampel) {
+        if (service.getAmpelById(ampel.getIdentifier()) == null) {
+            throw new AmpelException("Ampel {"+ampel.getIdentifier()+"} nicht gefunden!!!");
+        }
+        Ampel updated = service.updateAmpel(ampel);
+        return ResponseEntity.ok(updated);
     }
 }

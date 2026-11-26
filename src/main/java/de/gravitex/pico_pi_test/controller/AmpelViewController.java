@@ -46,10 +46,12 @@ public class AmpelViewController {
                 + ".slider-box{background:#1e1e1e;padding:.5rem 1rem;border-radius:8px;display:inline-flex;align-items:center;gap:.8rem;border:1px solid #333}"
                 + "input[type=range]{cursor:pointer;accent-color:#2563eb}"
                 + ".grid{display:flex;gap:1.5rem;justify-content:center;flex-wrap:wrap;margin-top:2rem}"
-                + ".card{background:#1e1e1e;padding:1rem;border-radius:12px;cursor:context-menu}"
+                + ".card{background:#1e1e1e;padding:1rem;border-radius:12px;cursor:context-menu;border:1px solid transparent}"
+                + ".card.defect{border-color:#ef4444}"
                 + ".box{background:#000;padding:.8rem;border-radius:16px;display:flex;flex-direction:column;gap:.6rem;margin-top:.5rem}"
                 + ".l{width:45px;height:45px;border-radius:50%;background:#333;line-height:45px;font-size:.7rem;color:#777}"
                 + ".r.on{background:#ef4444;color:#fff}.y.on{background:#eab308;color:#000}.g.on{background:#22c55e;color:#000}"
+                + "@keyframes blink{50%{opacity:.25}}.blink{animation:blink 1s infinite}"
                 + ".btn{background:#2563eb;color:#fff;border:none;padding:.55rem 1rem;border-radius:6px;text-decoration:none;cursor:pointer;font-size:.9rem}"
                 + "#menu{display:none;position:fixed;background:#27272a;border:1px solid #444;padding:.4rem;border-radius:6px;text-align:left}"
                 + "#menu button{display:block;width:100%;background:none;border:none;padding:.4rem .8rem;cursor:pointer;text-align:left}"
@@ -70,13 +72,14 @@ public class AmpelViewController {
                 + "<div class='grid'>" + cards + "</div>"
                 + "<div id='menu'>"
                 + "<form id='swForm' method='post'><button style='color:#fff'>Umschalten</button></form>"
+                + "<form id='defForm' method='post'><button style='color:#facc15'>Als defekt markieren</button></form>"
                 + "<form id='delForm' method='post' onsubmit=\"return confirm('Ampel \\'' + currentId + '\\' wirklich löschen?')\">"
                 + "<button style='color:#f87171'>Löschen</button>"
                 + "</form>"
                 + "</div>"
                 + "<script>"
-                + "let open=false,dragging=false,currentId='';const m=document.getElementById('menu'),sf=document.getElementById('swForm'),df=document.getElementById('delForm');"
-                + "function ctx(e,id){e.preventDefault();open=true;currentId=id;const enc=encodeURIComponent(id);sf.action='/dashboard/switch/'+enc;df.action='/dashboard/delete/'+enc;m.style.left=e.clientX+'px';m.style.top=e.clientY+'px';m.style.display='block';}"
+                + "let open=false,dragging=false,currentId='';const m=document.getElementById('menu'),sf=document.getElementById('swForm'),deff=document.getElementById('defForm'),df=document.getElementById('delForm');"
+                + "function ctx(e,id,ok){e.preventDefault();open=true;currentId=id;const enc=encodeURIComponent(id);sf.action='/dashboard/switch/'+enc;sf.style.display=ok?'block':'none';deff.action='/dashboard/defect/'+enc;deff.style.display=ok?'block':'none';df.action='/dashboard/delete/'+enc;m.style.left=e.clientX+'px';m.style.top=e.clientY+'px';m.style.display='block';}"
                 + "document.onclick=()=>{m.style.display='none';open=false};"
                 + "setInterval(()=>{if(!open&&!dragging)location.reload()},2000);"
                 + "</script></body></html>";
@@ -137,6 +140,12 @@ public class AmpelViewController {
         return new RedirectView("/dashboard");
     }
 
+    @PostMapping("/dashboard/defect/{id}")
+    public RedirectView markDefect(@PathVariable String id) {
+        // service.ampelDefect(id);
+        return new RedirectView("/dashboard");
+    }
+
     @PostMapping("/dashboard/delete/{id}")
     public RedirectView delete(@PathVariable String id) {
         service.deleteAmpel(id);
@@ -156,11 +165,17 @@ public class AmpelViewController {
     }
 
     private String renderCard(Ampel a) {
-        return "<div class='card' oncontextmenu=\"ctx(event,'" + a.getIdentifier() + "')\">"
-                + "<b>" + a.getIdentifier() + "</b><br><small>" + a.getActualState() + "</small>"
+        String cardClass = a.isOk() ? "card" : "card defect";
+        String statusHtml = a.isOk()
+                ? "<small>" + a.getActualState() + "</small>"
+                : "<small style='color:#ef4444;font-weight:bold'>DEFEKT</small>";
+        String yellowClass = "l y" + (a.getYellow().isOn() ? " on" : "") + (!a.isOk() ? " blink" : "");
+
+        return "<div class='" + cardClass + "' oncontextmenu=\"ctx(event,'" + a.getIdentifier() + "'," + a.isOk() + ")\">"
+                + "<b>" + a.getIdentifier() + "</b><br>" + statusHtml
                 + "<div class='box'>"
                 + "<div class='l r " + (a.getRed().isOn() ? "on" : "") + "'>GP" + a.getRed().getPin() + "</div>"
-                + "<div class='l y " + (a.getYellow().isOn() ? "on" : "") + "'>GP" + a.getYellow().getPin() + "</div>"
+                + "<div class='" + yellowClass + "'>GP" + a.getYellow().getPin() + "</div>"
                 + "<div class='l g " + (a.getGreen().isOn() ? "on" : "") + "'>GP" + a.getGreen().getPin() + "</div>"
                 + "</div></div>";
     }
