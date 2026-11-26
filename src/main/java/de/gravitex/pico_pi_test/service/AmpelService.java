@@ -180,4 +180,22 @@ public class AmpelService {
     public Ampel updateAmpel(Ampel ampel) {
         return ampeln.put(ampel.getIdentifier(), ampel);
     }
+
+    public void mqttMessageReceived(String topic, String message) {
+
+        // Dreckig
+        Ampel ampel = ampeln.get(message);
+
+        if (ampel == null) {
+            return;
+        }
+
+        if (topic.equals("ampel/defekt")) {
+            ampel.setOk(false);
+        }
+
+        if (topic.equals("ampel/ok")) {
+            ampel.setOk(true);
+        }
+    }
 }

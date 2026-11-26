@@ -1,6 +1,7 @@
 package de.gravitex.pico_pi_test.service.mqtt;
 
 import de.gravitex.pico_pi_test.entity.mqtt.BrokerStatus;
+import de.gravitex.pico_pi_test.service.AmpelService;
 import io.moquette.BrokerConstants;
 import io.moquette.broker.ClientDescriptor;
 import io.moquette.broker.Server;
@@ -17,6 +18,7 @@ import io.netty.handler.codec.mqtt.MqttQoS;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -42,6 +44,9 @@ public class MqttBrokerService {
     private String port;
 
     private Server mqttServer;
+
+    @Autowired
+    MqttReceiverService mqttReceiverService;
 
     @PostConstruct
     public void startBroker() throws IOException {
@@ -75,6 +80,7 @@ public class MqttBrokerService {
                 log.info(">>> Nachricht vom Arduino | Topic: " + topic + " | Wert: " + payload);
 
                 // Hier deine eigene Logik einbauen (z. B. in Datenbank speichern oder reagieren)
+                mqttReceiverService.messageReceived(topic, payload);
             }
 
             @Override
