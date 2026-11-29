@@ -4,15 +4,10 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 
+@AllArgsConstructor
+@Getter
+@Setter
 public class Led {
 
     private int pin;
-
-    public Led(int _pin) {
-        pin=_pin;
-    }
-
-    public int getPin() {
-        return pin;
-    }
 }

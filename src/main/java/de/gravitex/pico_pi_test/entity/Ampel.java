@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 
+@Getter
 public class Ampel {
 
     public Ampel(String bezeichnung, Led rot, Led gelb, Led gruen) {
@@ -20,20 +21,4 @@ public class Ampel {
     private Led gelb;
 
     private Led gruen;
-
-    public String getBezeichnung() {
-        return bezeichnung;
-    }
-
-    public Led getRot() {
-        return rot;
-    }
-
-    public Led getGelb() {
-        return gelb;
-    }
-
-    public Led getGruen() {
-        return gruen;
-    }
 }
