@@ -1,7 +1,6 @@
-package de.gravitex.pico_pi_test.exception.handler;
+package de.gravitex.pico_pi_test.controller.advice;
 
 import de.gravitex.pico_pi_test.exception.AmpelException;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -16,10 +15,10 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleAmpelException(AmpelException ex) {
         Map<String, Object> errorBody = Map.of(
                 "timestamp", LocalDateTime.now().toString(),
-                "status", HttpStatus.FORBIDDEN.value(),
+                "status", ex.getStatus().value(),
                 "error", "Ampel-Fehler",
                 "message", ex.getMessage() != null ? ex.getMessage() : "Aktion nicht erlaubt"
         );
-        return new ResponseEntity<>(errorBody, HttpStatus.FORBIDDEN);
+        return new ResponseEntity<>(errorBody, ex.getStatus());
     }
 }

@@ -1,35 +1,36 @@
 package de.gravitex.pico_pi_test.controller;
 
 import de.gravitex.pico_pi_test.entity.Ampel;
-import de.gravitex.pico_pi_test.entity.Led;
 import de.gravitex.pico_pi_test.service.AmpelService;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class AmpelController {
 
-    @Autowired
-    AmpelService ampelService;
+    private final AmpelService ampelService;
 
-    @GetMapping(value = "hello")
-    public String getHello(){
-        return "hello";
+    @GetMapping("/ampel")
+    public ResponseEntity<Ampel> getAmpel() {
+        return ResponseEntity.ok(ampelService.getAmpel());
     }
 
-    @GetMapping(value = "ampel")
-    public Ampel getAmpel(){
-
-        Ampel ampel = new Ampel("ampel1", new Led(4), new Led(5), new Led(6));
-        return ampel;
+    @PostMapping("/register")
+    public ResponseEntity<Ampel> registerAmpel(@RequestBody Ampel ampel) {
+        ampelService.registerAmpel(ampel);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ampel);
     }
 
-    @PostMapping(value="register")
-    public void registerAmpel(@RequestBody Ampel ampel){
-        System.out.println("ampel registrirt:"+ampel.getBezeichnung());
-        ampelService.setAmpel(ampel);
+    @DeleteMapping("/ampel")
+    public ResponseEntity<Void> unregisterAmpel() {
+        ampelService.unregisterAmpel();
+        return ResponseEntity.noContent().build();
     }
 }
