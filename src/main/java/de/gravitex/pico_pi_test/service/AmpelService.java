@@ -16,14 +16,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AmpelService {
+
+    private static final String TOPIC_AMPEL_SWITCH = "ampel/switch";
 
     @Autowired
     ObjectMapper objectMapper;
@@ -68,7 +70,6 @@ public class AmpelService {
         log.info("Ampel erfolgreich abgemeldet.");
     }
 
-    // @Scheduled(cron = "*/2 * * * * *")
     public synchronized void switchAmpel() {
         Ampel current = ampelRef.get();
         if (current == null) {
@@ -86,23 +87,36 @@ public class AmpelService {
         brokerService.sendToBroker(topicSwitchState, ampelCode);
     }
 
-    @Scheduled(cron = "*/10 * * * * *")
-    public void switchRandom() {
+    @Scheduled(cron = "*/2 * * * * *")
+    public void test() {
 
-        log.info("switching randomly...");
+        boolean red = randomize();
+        boolean yellow = randomize();
+        boolean green = randomize();
 
-        PinState pRed = new PinState(4, PinStatus.LOW);
-        PinState pYellow = new PinState(4, PinStatus.LOW);
-        PinState pGreen = new PinState(4, PinStatus.HIGH);
+        System.out.println("red:"+red+"|yellow:"+yellow+"|green:"+green);
+
+        sendAmpelMessage(red, yellow, green);
+    }
+
+    private void sendAmpelMessage(boolean red, boolean yellow, boolean green) {
+
+        PinState pRed = new PinState(4, red ? PinStatus.HIGH : PinStatus.LOW);
+        PinState pYellow = new PinState(5, yellow ? PinStatus.HIGH : PinStatus.LOW);
+        PinState pGreen = new PinState(6, green ? PinStatus.HIGH : PinStatus.LOW);
 
         TrafficLightStatus status = new TrafficLightStatus("Werner", "R1Y1G1", List.of(pRed, pYellow, pGreen));
-        // TrafficLightStatus status = new TrafficLightStatus("Werner", "R1Y1G1", new ArrayList<>());
 
         try {
             String json = objectMapper.writeValueAsString(status);
             log.info(json);
+            brokerService.sendToBroker(TOPIC_AMPEL_SWITCH, json);
         } catch (JsonProcessingException e) {
             e.printStackTrace();
         }
+    }
+
+    public boolean randomize() {
+        return ThreadLocalRandom.current().nextBoolean();
     }
 }
